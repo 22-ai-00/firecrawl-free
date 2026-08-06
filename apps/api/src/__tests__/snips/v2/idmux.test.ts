@@ -61,6 +61,28 @@ describe("idmux", () => {
     });
   });
 
+  it("rejects a test team ID without a test API key", async () => {
+    config.IDMUX_URL = undefined;
+    config.TEST_API_KEY = undefined;
+    config.TEST_TEAM_ID = "test-team-id";
+    config.USE_DB_AUTHENTICATION = false;
+
+    await expect(idmux({ name: "missing-test-api-key" })).rejects.toThrow(
+      "TEST_API_KEY must be set when TEST_TEAM_ID is set",
+    );
+  });
+
+  it("rejects a test API key without a test team ID", async () => {
+    config.IDMUX_URL = undefined;
+    config.TEST_API_KEY = "test-api-key";
+    config.TEST_TEAM_ID = undefined;
+    config.USE_DB_AUTHENTICATION = false;
+
+    await expect(idmux({ name: "missing-test-team-id" })).rejects.toThrow(
+      "TEST_TEAM_ID must be set when TEST_API_KEY is set",
+    );
+  });
+
   it("requires explicit test credentials when DB authentication is enabled", async () => {
     config.IDMUX_URL = undefined;
     config.TEST_API_KEY = undefined;

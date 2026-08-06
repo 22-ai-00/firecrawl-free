@@ -82,6 +82,12 @@ function fallbackIdentity(): Identity {
   if (config.TEST_API_KEY && config.TEST_TEAM_ID) {
     return { apiKey: config.TEST_API_KEY, teamId: config.TEST_TEAM_ID };
   }
+  if (config.TEST_API_KEY) {
+    throw new Error("TEST_TEAM_ID must be set when TEST_API_KEY is set");
+  }
+  if (config.TEST_TEAM_ID) {
+    throw new Error("TEST_API_KEY must be set when TEST_TEAM_ID is set");
+  }
   if (config.USE_DB_AUTHENTICATION !== true) {
     return { apiKey: "self-hosted", teamId: "bypass" };
   }

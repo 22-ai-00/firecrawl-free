@@ -16,12 +16,15 @@ const emptyStringAsUndefined = <T extends z.ZodTypeAny>(schema: T) =>
 const emptyStringAsDefault = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess(value => (value === "" ? undefined : value), schema);
 
+const DEFAULT_HOST = "localhost";
+const DEFAULT_PORT = 3002;
+
 /* Schema */
 const configSchema = z.object({
   // Application
   ENV: z.string().optional(),
-  HOST: z.string().default("localhost"),
-  PORT: z.coerce.number().default(3002),
+  HOST: z.string().default(DEFAULT_HOST),
+  PORT: z.coerce.number().default(DEFAULT_PORT),
   IS_PRODUCTION: z.stringbool().optional(),
   IS_KUBERNETES: z.stringbool().optional(),
   FIRECRAWL_APP_HOST: z.string().default("firecrawl-app-service"),
@@ -349,7 +352,7 @@ const configSchema = z.object({
 
   // Testing
   TEST_API_KEY: z.string().optional(),
-  TEST_API_URL: z.string().default("http://127.0.0.1:3002"),
+  TEST_API_URL: z.string().default(`http://${DEFAULT_HOST}:${DEFAULT_PORT}`),
   TEST_TEAM_ID: z.string().optional(),
   TEST_SUITE_SELF_HOSTED: z.stringbool().optional(),
   TEST_SUITE_WEBSITE: z.string().default("http://127.0.0.1:4321"),
