@@ -79,16 +79,15 @@ export type IdmuxRequest = {
 };
 
 function fallbackIdentity(): Identity {
-  if (!config.TEST_API_KEY || !config.TEST_TEAM_ID) {
-    throw new Error(
-      "TEST_API_KEY and TEST_TEAM_ID must be set to use self-hosted idmux fallback",
-    );
+  if (config.TEST_API_KEY && config.TEST_TEAM_ID) {
+    return { apiKey: config.TEST_API_KEY, teamId: config.TEST_TEAM_ID };
   }
-
-  return {
-    apiKey: config.TEST_API_KEY,
-    teamId: config.TEST_TEAM_ID,
-  };
+  if (config.USE_DB_AUTHENTICATION !== true) {
+    return { apiKey: "self-hosted", teamId: "bypass" };
+  }
+  throw new Error(
+    "TEST_API_KEY and TEST_TEAM_ID must be set when DB authentication is enabled",
+  );
 }
 
 export async function idmux(req: IdmuxRequest): Promise<Identity> {

@@ -7,6 +7,7 @@ const originalConfig = {
   TEST_API_KEY: config.TEST_API_KEY,
   TEST_TEAM_ID: config.TEST_TEAM_ID,
   TEST_SUITE_SELF_HOSTED: config.TEST_SUITE_SELF_HOSTED,
+  USE_DB_AUTHENTICATION: config.USE_DB_AUTHENTICATION,
 };
 
 afterEach(() => {
@@ -14,6 +15,7 @@ afterEach(() => {
   config.TEST_API_KEY = originalConfig.TEST_API_KEY;
   config.TEST_TEAM_ID = originalConfig.TEST_TEAM_ID;
   config.TEST_SUITE_SELF_HOSTED = originalConfig.TEST_SUITE_SELF_HOSTED;
+  config.USE_DB_AUTHENTICATION = originalConfig.USE_DB_AUTHENTICATION;
   vi.restoreAllMocks();
 });
 
@@ -44,6 +46,31 @@ describe("idmux", () => {
 
     await expect(idmux({ name: "production-strict" })).rejects.toThrow(
       "fetch failed",
+    );
+  });
+
+  it("uses the stable self-host identity without explicit test credentials", async () => {
+    config.IDMUX_URL = undefined;
+    config.TEST_API_KEY = undefined;
+    config.TEST_TEAM_ID = undefined;
+    config.USE_DB_AUTHENTICATION = false;
+
+    await expect(idmux({ name: "self-hosted-no-auth" })).resolves.toEqual({
+      apiKey: "self-hosted",
+      teamId: "bypass",
+    });
+  });
+
+  it("requires explicit test credentials when DB authentication is enabled", async () => {
+    config.IDMUX_URL = undefined;
+    config.TEST_API_KEY = undefined;
+    config.TEST_TEAM_ID = undefined;
+    config.USE_DB_AUTHENTICATION = true;
+
+    await expect(
+      idmux({ name: "authenticated-missing-credentials" }),
+    ).rejects.toThrow(
+      "TEST_API_KEY and TEST_TEAM_ID must be set when DB authentication is enabled",
     );
   });
 });
