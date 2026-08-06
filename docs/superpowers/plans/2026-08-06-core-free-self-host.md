@@ -377,7 +377,7 @@ services:
       nuq-postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3002/v0/health/readiness"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${PORT}/v0/health/readiness"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -398,7 +398,8 @@ USE_DB_AUTHENTICATION=false
 BULL_AUTH_KEY=local-only-change-me
 POSTGRES_USER=firecrawl
 POSTGRES_PASSWORD=firecrawl-local-password
-POSTGRES_DB=firecrawl
+# The bundled NuQ image configures pg_cron in the postgres database.
+POSTGRES_DB=postgres
 NUM_WORKERS_PER_QUEUE=2
 CRAWL_CONCURRENT_REQUESTS=4
 MAX_CONCURRENT_JOBS=2
