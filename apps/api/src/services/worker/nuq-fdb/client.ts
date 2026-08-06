@@ -20,13 +20,15 @@ let db: Database | null = null;
 type FdbDatabaseFactory = () => Database;
 type FdbHealthCheckState = {
   checkedAt: number;
-  timeoutMs: number;
   ok: boolean;
 };
-const lastHealthChecks = new WeakMap<FdbDatabaseFactory, FdbHealthCheckState>();
 const inFlightHealthChecks = new WeakMap<
   FdbDatabaseFactory,
-  { timeoutMs: number; promise: Promise<boolean> }
+  Map<number, Promise<boolean>>
+>();
+const lastHealthChecks = new WeakMap<
+  FdbDatabaseFactory,
+  Map<number, FdbHealthCheckState>
 >();
 
 export function getNuqFdbDatabase(): Database {
@@ -71,18 +73,15 @@ export async function nuqFdbHealthCheck(
   getDatabase: FdbDatabaseFactory = getNuqFdbDatabase,
 ): Promise<boolean> {
   const now = Date.now();
-  const lastHealthCheck = lastHealthChecks.get(getDatabase);
-  if (
-    lastHealthCheck &&
-    lastHealthCheck.timeoutMs === timeoutMs &&
-    now - lastHealthCheck.checkedAt < 5000
-  ) {
+  const lastHealthCheck = lastHealthChecks.get(getDatabase)?.get(timeoutMs);
+  if (lastHealthCheck && now - lastHealthCheck.checkedAt < 5000) {
     return lastHealthCheck.ok;
   }
 
-  const inFlight = inFlightHealthChecks.get(getDatabase);
-  if (inFlight?.timeoutMs === timeoutMs) {
-    return inFlight.promise;
+  let inFlightByTimeout = inFlightHealthChecks.get(getDatabase);
+  const inFlight = inFlightByTimeout?.get(timeoutMs);
+  if (inFlight) {
+    return inFlight;
   }
 
   const promise = (async () => {
@@ -96,28 +95,38 @@ export async function nuqFdbHealthCheck(
         ),
         timeoutMs,
       );
-      lastHealthChecks.set(getDatabase, {
-        checkedAt: now,
-        timeoutMs,
-        ok: true,
-      });
+      let healthByTimeout = lastHealthChecks.get(getDatabase);
+      if (!healthByTimeout) {
+        healthByTimeout = new Map();
+        lastHealthChecks.set(getDatabase, healthByTimeout);
+      }
+      healthByTimeout.set(timeoutMs, { checkedAt: now, ok: true });
       return true;
     } catch {
-      lastHealthChecks.set(getDatabase, {
-        checkedAt: now,
-        timeoutMs,
-        ok: false,
-      });
+      let healthByTimeout = lastHealthChecks.get(getDatabase);
+      if (!healthByTimeout) {
+        healthByTimeout = new Map();
+        lastHealthChecks.set(getDatabase, healthByTimeout);
+      }
+      healthByTimeout.set(timeoutMs, { checkedAt: now, ok: false });
       return false;
     }
   })();
 
-  inFlightHealthChecks.set(getDatabase, { timeoutMs, promise });
+  if (!inFlightByTimeout) {
+    inFlightByTimeout = new Map();
+    inFlightHealthChecks.set(getDatabase, inFlightByTimeout);
+  }
+  inFlightByTimeout.set(timeoutMs, promise);
   try {
     return await promise;
   } finally {
-    if (inFlightHealthChecks.get(getDatabase)?.promise === promise) {
-      inFlightHealthChecks.delete(getDatabase);
+    const currentByTimeout = inFlightHealthChecks.get(getDatabase);
+    if (currentByTimeout?.get(timeoutMs) === promise) {
+      currentByTimeout.delete(timeoutMs);
+      if (currentByTimeout.size === 0) {
+        inFlightHealthChecks.delete(getDatabase);
+      }
     }
   }
 }
