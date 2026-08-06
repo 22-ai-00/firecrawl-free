@@ -39,6 +39,20 @@ describeIf(
     expect(response.body).toEqual({ status: "ok" });
   });
 
+  it("reports dependency readiness without authentication", async () => {
+    const response = await request(TEST_API_URL).get("/v0/health/readiness");
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toEqual({
+      status: "ready",
+      checks: {
+        redis: { status: "ok" },
+        queue: { status: "ok" },
+        rabbitmq: { status: "ok" },
+        playwright: { status: "ok" },
+      },
+    });
+  });
+
   it(
     "scrapes without an Authorization header",
     async () => {
