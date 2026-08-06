@@ -25,6 +25,52 @@ However, there are some limitations and additional responsibilities to be aware 
 
 Self-hosting Firecrawl is ideal for those who need full control over their scraping and data processing environments but comes with the trade-off of additional maintenance and configuration efforts.
 
+## ⚡ Quick Start — Free, Keyless Mode (5 minutes)
+
+You can run a **fully working, API-key-free** Firecrawl with zero paid dependencies.
+It scrapes, crawls, and maps JS-capable websites using only open-source components.
+
+```bash
+# One command — builds, starts, and waits for readiness:
+./self-host.sh
+
+# Or manually:
+cp .env.example.minimal .env
+docker compose up --build -d
+```
+
+Then your first scrape:
+```bash
+curl -X POST http://localhost:3002/v1/scrape \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com","formats":["markdown"]}'
+```
+
+See **[Free vs Paid](#-free-vs-paid-feature-matrix)** below for exactly what works out of the box.
+
+## 🆓 Free vs Paid — Feature Matrix
+
+| Feature | Free (self-hosted, out of the box) | Needs free opt-in | Cloud / paid only |
+|---|---|---|---|
+| **Scrape** (markdown/HTML) | ✅ `fetch` + Playwright (JS rendering) | | |
+| **Crawl** (multi-page) | ✅ | | |
+| **Map** (discover URLs) | ✅ | | |
+| **Batch scrape** | ✅ | | |
+| **/search** | ✅ DuckDuckGo (free, always on) | SearXNG (better results) | Fire Engine search |
+| **AI /extract, JSON mode, /agent** | | Ollama (local) or bring-your-own-key | Hosted models |
+| **Screenshots** | | | Fire Engine |
+| **Actions** (click/scroll/wait) | | | Fire Engine |
+| **Stealth / anti-bot / proxies** | | Configure `PROXY_SERVER` | Fire Engine |
+| **Branding extraction** | | | Fire Engine |
+| **Audio / video extraction** | | | Fire Engine |
+| **Index cache** (`maxAge`) | | | Index service (separate DB) |
+| **Auth / API keys / billing** | ✅ Keyless (`USE_DB_AUTHENTICATION=false`) | | Supabase + Stripe |
+| **PDF / DOCX parsing** | ✅ | | |
+| **Webhooks** | | | (needs RabbitMQ) |
+
+**Bottom line:** The free stack already handles the core scrape/crawl/map/search workloads.
+The main gaps are anti-bot/stealth (use a proxy), caching, and a few specialized extractors.
+
 ## Steps
 
 1. First, start by installing the dependencies

@@ -37,6 +37,10 @@ import {
   NoCachedDataError,
 } from "../../error";
 import {
+  useLocalIndexCache,
+  scrapeURLWithLocalIndexCache,
+} from "./local-cache";
+import {
   getPDFPageMarkdown,
   shouldParsePDF,
 } from "../../../../controllers/v2/types";
@@ -239,6 +243,26 @@ const errorCountToRegister = 3;
 export async function scrapeURLWithIndex(
   meta: Meta,
 ): Promise<EngineScrapeResult> {
+  // Local Redis cache takes precedence in self-hosted/free mode. On miss it
+  // throws IndexMissError/NoCachedDataError, which we swallow to fall through
+  // to the cloud index (if configured) — but in LOCAL_INDEX_CACHE-only
+  // deployments the cloud path is unreachable, so the caller's waterfall
+  // moves to real engines.
+  if (useLocalIndexCache) {
+    try {
+      return await scrapeURLWithLocalIndexCache(meta);
+    } catch (error) {
+      if (
+        error instanceof IndexMissError ||
+        error instanceof NoCachedDataError
+      ) {
+        // fall through to cloud index / waterfall
+      } else {
+        throw error;
+      }
+    }
+  }
+
   const startTime = Date.now();
   const normalizedURL = normalizeURLForIndex(meta.url);
   const urlHash = hashURL(normalizedURL);

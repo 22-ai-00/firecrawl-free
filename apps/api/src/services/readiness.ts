@@ -246,7 +246,7 @@ export function defaultReadinessChecks(
   const createAbortSignal =
     options.createAbortSignal ?? (ms => AbortSignal.timeout(ms));
 
-  return {
+  const checks: Record<string, ReadinessCheck> = {
     redis: bounded(
       () => checkRedis(configuration, timeoutMs, createRedisClient),
       timeoutMs,
@@ -261,7 +261,19 @@ export function defaultReadinessChecks(
         ),
       timeoutMs,
     ),
-    rabbitmq: bounded(
+    playwright: bounded(
+      () =>
+        checkPlaywright(configuration, timeoutMs, fetchImpl, createAbortSignal),
+      timeoutMs,
+    ),
+  };
+
+  // Only include the RabbitMQ check when it is actually configured. When
+  // NUQ_RABBITMQ_URL is unset (the default free stack), NUQ falls back to
+  // Postgres LISTEN/NOTIFY + polling, so RabbitMQ is intentionally absent
+  // and should not drag readiness into "not_ready".
+  if (configuration.NUQ_RABBITMQ_URL) {
+    checks.rabbitmq = bounded(
       () =>
         checkRabbitmq(
           configuration,
@@ -271,13 +283,10 @@ export function defaultReadinessChecks(
           forceCloseRabbitmq,
         ),
       timeoutMs,
-    ),
-    playwright: bounded(
-      () =>
-        checkPlaywright(configuration, timeoutMs, fetchImpl, createAbortSignal),
-      timeoutMs,
-    ),
-  };
+    );
+  }
+
+  return checks;
 }
 
 export async function runReadinessChecks(

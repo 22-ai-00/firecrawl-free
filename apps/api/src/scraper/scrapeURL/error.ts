@@ -622,6 +622,41 @@ export class BrandingNotSupportedError extends TransportableError {
   }
 }
 
+export class FreeModeFeatureNotSupportedError extends TransportableError {
+  constructor(public feature: string) {
+    const labels: Record<string, string> = {
+      actions: "Actions",
+      screenshot: "Screenshots",
+      stealthProxy: "Stealth / enhanced proxy",
+      audio: "Audio extraction",
+      video: "Video extraction",
+      branding: "Branding extraction",
+    };
+    const label = labels[feature] ?? feature;
+    const proxyHint =
+      feature === "stealthProxy"
+        ? " In free mode, set PROXY_SERVER for basic proxy support instead."
+        : "";
+    super(
+      "SCRAPE_FREE_MODE_FEATURE_NOT_SUPPORTED",
+      `${label} requires Fire Engine (cloud), which is disabled because this is a free/self-hosted instance (FREE_MODE=true).${proxyHint} To use this feature, use a cloud Firecrawl account or configure the required services in your self-hosted deployment.`,
+    );
+  }
+
+  serialize() {
+    return { ...super.serialize(), feature: this.feature };
+  }
+
+  static deserialize(
+    _: ErrorCodes,
+    data: ReturnType<typeof this.prototype.serialize>,
+  ) {
+    const x = new FreeModeFeatureNotSupportedError(data.feature);
+    x.stack = data.stack;
+    return x;
+  }
+}
+
 export class FEPageLoadFailed extends Error {
   constructor() {
     super(

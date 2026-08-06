@@ -30,9 +30,15 @@ const MAX_CONCURRENT_PAGES = Math.max(
 const ALLOW_LOCAL_WEBHOOKS =
   (process.env.ALLOW_LOCAL_WEBHOOKS || 'False').toUpperCase() === 'TRUE';
 
-const PROXY_SERVER = process.env.PROXY_SERVER || null;
+// PROXY_SERVER may be a single proxy or a comma-separated list for rotation.
+const PROXY_SERVERS = (process.env.PROXY_SERVER || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
 const PROXY_USERNAME = process.env.PROXY_USERNAME || null;
 const PROXY_PASSWORD = process.env.PROXY_PASSWORD || null;
+
+let proxyRoundRobin = 0;
 
 class InsecureConnectionError extends Error {
   constructor(
@@ -86,11 +92,11 @@ const assertSafeTargetUrl = async (urlString: string): Promise<void> => {
 };
 
 const buildUpstreamProxyUrl = (): string | undefined => {
-  if (!PROXY_SERVER) return undefined;
-  const server = PROXY_SERVER.includes('://')
-    ? PROXY_SERVER
-    : `http://${PROXY_SERVER}`;
-  const url = new URL(server);
+  if (PROXY_SERVERS.length === 0) return undefined;
+  // Round-robin rotation across the provided proxy list.
+  const server = PROXY_SERVERS[proxyRoundRobin++ % PROXY_SERVERS.length];
+  const serverUrl = server.includes('://') ? server : `http://${server}`;
+  const url = new URL(serverUrl);
   if (PROXY_USERNAME) url.username = PROXY_USERNAME;
   if (PROXY_PASSWORD) url.password = PROXY_PASSWORD;
   return url.toString();
@@ -182,6 +188,7 @@ interface UrlModel {
   headers?: { [key: string]: string };
   check_selector?: string;
   skip_tls_verification?: boolean;
+  stealth?: boolean;
 }
 
 let browser: Browser;
@@ -197,6 +204,9 @@ const initializeBrowser = async () => {
       '--no-first-run',
       '--no-zygote',
       '--disable-gpu',
+      // Anti-detection: hide the automation-controlled flag that bot
+      // detectors key on. Harmless for normal scrapes, so applied always.
+      '--disable-blink-features=AutomationControlled',
     ],
   });
 };
@@ -204,12 +214,20 @@ const initializeBrowser = async () => {
 const createContext = async (
   skipTlsVerification: boolean = false,
   userAgentOverride?: string,
+  stealth: boolean = false,
 ): Promise<{
   context: BrowserContext;
   securityState: ContextSecurityState;
 }> => {
   const userAgent = userAgentOverride || new UserAgent().toString();
-  const viewport = { width: 1280, height: 800 };
+  // When stealth is requested, jitter the viewport around common desktop
+  // sizes so every context doesn't look identical to fingerprinting.
+  const viewport = stealth
+    ? {
+        width: 1280 + Math.floor(Math.random() * 5) * 40, // 1280–1440
+        height: 720 + Math.floor(Math.random() * 3) * 40, // 720–800
+      }
+    : { width: 1280, height: 800 };
   const securityState: ContextSecurityState = {
     blockedNavigationRequestUrl: null,
   };
@@ -219,6 +237,10 @@ const createContext = async (
     viewport,
     ignoreHTTPSErrors: skipTlsVerification,
     serviceWorkers: 'block',
+    ...(stealth && {
+      locale: 'en-US',
+      timezoneId: 'America/New_York',
+    }),
   };
 
   contextOptions.proxy = {
@@ -226,6 +248,20 @@ const createContext = async (
   };
 
   const newContext = await browser.newContext(contextOptions);
+
+  if (stealth) {
+    // Strip navigator.webdriver and other automation tells before page scripts run.
+    await newContext.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', {
+        get: () => undefined,
+      });
+      Object.defineProperty(navigator, 'languages', {
+        get: () => ['en-US', 'en'],
+      });
+      // @ts-expect-error overwrite chrome runtime to look real
+      window.chrome = window.chrome || { runtime: {} };
+    });
+  }
 
   if (BLOCK_MEDIA) {
     await newContext.route(
@@ -377,6 +413,7 @@ app.post('/scrape', async (req: Request, res: Response) => {
     headers,
     check_selector,
     skip_tls_verification = false,
+    stealth = false,
   }: UrlModel = req.body;
 
   console.log(`================= Scrape Request =================`);
@@ -409,7 +446,7 @@ app.post('/scrape', async (req: Request, res: Response) => {
     throw error;
   }
 
-  if (!PROXY_SERVER) {
+  if (!PROXY_SERVERS.length) {
     console.warn(
       '⚠️ WARNING: No proxy server provided. Your IP address may be blocked.',
     );
@@ -438,6 +475,7 @@ app.post('/scrape', async (req: Request, res: Response) => {
     const contextBundle = await createContext(
       skip_tls_verification,
       userAgentOverride,
+      stealth,
     );
     requestContext = contextBundle.context;
     securityState = contextBundle.securityState;

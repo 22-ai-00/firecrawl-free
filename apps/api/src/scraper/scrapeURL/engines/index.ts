@@ -15,6 +15,7 @@ import {
   scrapeURLWithPlaywright,
 } from "./playwright";
 import { indexMaxReasonableTime, scrapeURLWithIndex } from "./index/index";
+import { useLocalIndexCache } from "./index/local-cache";
 import {
   scrapeURLWithWikipedia,
   wikipediaMaxReasonableTime,
@@ -59,7 +60,10 @@ export type Engine =
 
 const useFireEngine =
   config.FIRE_ENGINE_BETA_URL !== "" &&
-  config.FIRE_ENGINE_BETA_URL !== undefined;
+  config.FIRE_ENGINE_BETA_URL !== undefined &&
+  // fire-engine is a cloud-only paid service; never enable it in FREE_MODE
+  // even if a URL is set, so the free path stays free and predictable.
+  config.FREE_MODE !== true;
 const usePlaywright =
   config.PLAYWRIGHT_MICROSERVICE_URL !== "" &&
   config.PLAYWRIGHT_MICROSERVICE_URL !== undefined;
@@ -69,13 +73,19 @@ const useWikipedia =
   config.WIKIPEDIA_ENTERPRISE_PASSWORD !== undefined &&
   config.WIKIPEDIA_ENTERPRISE_PASSWORD !== "";
 const useXTwitter =
-  (config.XAI_API_KEY !== undefined && config.XAI_API_KEY !== "") ||
-  config.USE_DB_AUTHENTICATION === true;
+  ((config.XAI_API_KEY !== undefined && config.XAI_API_KEY !== "") ||
+    config.USE_DB_AUTHENTICATION === true) &&
+  // x-twitter needs XAI_API_KEY (paid) or DB auth (cloud); disable in FREE_MODE
+  config.FREE_MODE !== true;
+// Index cache requires a separate INDEX_DATABASE_URL (cloud service) or
+// the local Redis-backed cache (LOCAL_INDEX_CACHE=true).
+const useIndexEffective =
+  (useIndex && config.FREE_MODE !== true) || useLocalIndexCache;
 
 const engines: Engine[] = [
   ...(useXTwitter ? ["x-twitter" as const] : []),
   ...(useWikipedia ? ["wikipedia" as const] : []),
-  ...(useIndex ? ["index" as const, "index;documents" as const] : []),
+  ...(useIndexEffective ? ["index" as const, "index;documents" as const] : []),
   ...(useFireEngine
     ? [
         "fire-engine;chrome-cdp" as const,
@@ -394,7 +404,10 @@ const engineOptions: {
       mobile: false,
       skipTlsVerification: true,
       useFastMode: false,
-      stealthProxy: false,
+      // Playwright now supports a basic stealth mode (anti-detection args,
+      // navigator.webdriver stripping, proxy rotation) when PROXY_SERVER is
+      // set. This makes stealthProxy work in free/self-hosted mode.
+      stealthProxy: true,
       branding: false,
       disableAdblock: false,
     },
@@ -561,7 +574,7 @@ export function shouldUseIndex(meta: Meta) {
     screenshotFormat?.quality !== undefined;
 
   return (
-    useIndex &&
+    (useIndex || useLocalIndexCache) &&
     config.FIRECRAWL_INDEX_WRITE_ONLY !== true &&
     !hasFormatOfType(meta.options.formats, "changeTracking") &&
     !hasFormatOfType(meta.options.formats, "branding") &&
@@ -674,12 +687,14 @@ export async function buildFallbackList(meta: Meta): Promise<
   ];
 
   if (meta.options.lockdown) {
-    const indexEngines: Engine[] = useIndex ? ["index", "index;documents"] : [];
+    const indexEngines: Engine[] =
+      useIndex || useLocalIndexCache ? ["index", "index;documents"] : [];
     _engines.length = 0;
     _engines.push(...indexEngines);
     meta.internalOptions.forceEngine = indexEngines;
   } else if (meta.internalOptions.agentIndexOnly) {
-    const indexEngines: Engine[] = useIndex ? ["index", "index;documents"] : [];
+    const indexEngines: Engine[] =
+      useIndex || useLocalIndexCache ? ["index", "index;documents"] : [];
     _engines.length = 0;
     _engines.push(...indexEngines);
     meta.internalOptions.forceEngine = indexEngines;
@@ -856,6 +871,11 @@ export async function buildFallbackList(meta: Meta): Promise<
       } else if (meta.featureFlags.has("document")) {
         throw new BrandingNotSupportedError(
           "Branding extraction is only supported for HTML web pages. Documents (docx, xlsx, etc.) are not supported.",
+        );
+      }
+      if (config.FREE_MODE === true) {
+        throw new BrandingNotSupportedError(
+          "Branding extraction requires Fire Engine (cloud), which is disabled because this is a free/self-hosted instance (FREE_MODE=true). To use branding, use a cloud Firecrawl account or configure Fire Engine in your self-hosted deployment.",
         );
       }
       throw new BrandingNotSupportedError(

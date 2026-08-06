@@ -52,6 +52,7 @@ import {
   ProxySelectionError,
   ScrapeRetryLimitError,
   BrandingNotSupportedError,
+  FreeModeFeatureNotSupportedError,
   XTwitterConfigurationError,
 } from "./error";
 import { ScrapeRetryTracker } from "./retryTracker";
@@ -673,9 +674,34 @@ async function scrapeURLLoop(meta: Meta): Promise<ScrapeUrlResponse> {
         fallbackList.length === 0 ||
         fallbackList.every(engine => engine.unsupportedFeatures.has("actions"))
       ) {
+        if (config.FREE_MODE === true) {
+          throw new FreeModeFeatureNotSupportedError("actions");
+        }
         throw new ActionsNotSupportedError(
           "Actions are not supported by any available engines. Actions require Fire Engine (fire-engine) to be enabled.",
         );
+      }
+    }
+
+    // In FREE_MODE, explicitly check for other cloud-only features and give
+    // a clear error instead of silently falling back to an engine that
+    // cannot fulfill them.
+    if (config.FREE_MODE === true) {
+      const paidFeatures: { flag: FeatureFlag; name: string }[] = [
+        { flag: "screenshot", name: "screenshot" },
+        { flag: "screenshot@fullScreen", name: "screenshot" },
+        { flag: "audio", name: "audio" },
+        { flag: "video", name: "video" },
+      ];
+      for (const { flag, name } of paidFeatures) {
+        if (meta.featureFlags.has(flag)) {
+          const supported = fallbackList.some(
+            e => !e.unsupportedFeatures.has(flag),
+          );
+          if (!supported) {
+            throw new FreeModeFeatureNotSupportedError(name);
+          }
+        }
       }
     }
 

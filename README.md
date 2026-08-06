@@ -49,6 +49,54 @@ _Pst. Hey, you, join our stargazers :)_
 
 ---
 
+## 🆓 Free Self-Hosted (Zero Cost, No API Key)
+
+This fork turns Firecrawl into a **fully free, self-hosted** web scraping API. No paid services, no API key, no credits — just Docker and you're scraping.
+
+**One-command setup:**
+
+```bash
+git clone https://github.com/xbytedance-xr/firecrawl-free.git
+cd firecrawl-free
+./install.sh
+```
+
+This single script will:
+1. Start the Docker stack (API + Playwright + Redis + Postgres) — 4 containers, no RabbitMQ needed
+2. Install the Firecrawl CLI globally
+3. Install self-hosted agent skills (Claude Code, Cursor, etc.)
+4. Set `FIRECRAWL_API_URL=http://localhost:3002` in your shell rc
+5. Verify everything works with a test scrape
+
+**What works for free:**
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| `/v1/scrape` | ✅ | JS-rendered pages via Playwright, stealth proxy |
+| `/v1/crawl` | ✅ | Bulk site extraction |
+| `/v1/map` | ✅ | Discover URLs on a site |
+| `/v1/search` | ✅ | DuckDuckGo by default; SearXNG optional |
+| `/v1/parse` | ✅ | Local files (PDF, DOCX, XLSX, etc.) |
+| AI extract/JSON mode | ✅ | With Ollama (local) or your own LLM key |
+| Local cache | ✅ | Redis-based, replaces cloud index |
+| `interact`/`agent`/`monitor` | ❌ | Cloud-only (FREE_MODE) |
+
+**FREE_MODE** (on by default) disables all paid/cloud features and returns clear errors instead of silently falling back.
+
+**CLI usage** (after install):
+
+```bash
+firecrawl search "your query"
+firecrawl scrape https://example.com -o page.md
+firecrawl crawl https://example.com --limit 10 --wait
+```
+
+**Agent skills** are installed to `~/.agents/skills/` and symlinked into `~/.claude/skills/`. They teach your agent how to use the free local Firecrawl — no credits, no API key.
+
+See [SELF_HOST.md](SELF_HOST.md) for full configuration options (Ollama, SearXNG, proxy, etc.).
+
+---
+
 ## Why Firecrawl?
 
 - **Industry-leading reliability**: Covers 96% of the web, including JS-heavy pages — no proxy headaches, just clean data ([see benchmarks](https://www.firecrawl.dev/blog/the-worlds-best-web-data-api-v25))
@@ -275,6 +323,10 @@ Connect Firecrawl to any AI agent or MCP client in minutes.
 
 Give your agent easy access to real-time web data with one command.
 
+**Self-hosted (free, no API key):** skills are installed automatically by `./install.sh`. They live in `~/.agents/skills/` and are symlinked into `~/.claude/skills/`.
+
+**Cloud (paid):**
+
 ```bash
 npx -y firecrawl-cli@latest init --all --browser
 ```
@@ -284,6 +336,24 @@ Restart your agent after installing. Works with [Claude Code](https://claude.ai/
 ### MCP
 
 Connect any MCP-compatible client to the web in seconds.
+
+**Self-hosted (free):**
+
+```json
+{
+  "mcpServers": {
+    "firecrawl-mcp": {
+      "command": "npx",
+      "args": ["-y", "firecrawl-mcp"],
+      "env": {
+        "FIRECRAWL_API_URL": "http://localhost:3002"
+      }
+    }
+  }
+}
+```
+
+**Cloud (paid):**
 
 ```json
 {

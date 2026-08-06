@@ -31,6 +31,7 @@ import { v7 as uuidv7 } from "uuid";
 import { cacheableLookup } from "./scraper/scrapeURL/lib/cacheableLookup";
 import { v2Router } from "./routes/v2";
 import { labsRouter } from "./routes/labs";
+import { getCapabilities } from "./controllers/v0/capabilities";
 import { registerMcpActionLogIngestRoute } from "./routes/mcp-action-logs";
 import { startMcpActionLogRetentionWorkerIfEnabled } from "./services/mcp/action-logs";
 import { db } from "./db/connection";
@@ -160,6 +161,25 @@ async function startServer(port = DEFAULT_PORT) {
     }
 
     logger.info(`Worker ${process.pid} listening on port ${port}`);
+
+    // Log a one-line capability summary so self-hosted users can see at a
+    // glance which engines/features are active without scraping anything.
+    try {
+      const caps = getCapabilities();
+      const engList = Object.entries(caps.engines)
+        .filter(([, v]) => v)
+        .map(([k]) => k)
+        .join(", ");
+      logger.info(`Active engines: ${engList || "none"}`);
+      logger.info(
+        `Capabilities: AI=${caps.ai.enabled ? "on" : "off"} (${caps.ai.provider}), ` +
+          `search=${caps.search.default}, ` +
+          `auth=${caps.auth.keyless ? "keyless" : "key"}, ` +
+          `billing=${caps.auth.billing ? "on" : "off"}`,
+      );
+    } catch {
+      /* ignore — capabilities logging is best-effort */
+    }
   });
 
   const exitHandler = async () => {

@@ -53,17 +53,18 @@ describe("self-host compose contract", () => {
       "api",
       "nuq-postgres",
       "playwright-service",
-      "rabbitmq",
       "redis",
     ]);
     expect(config.services.foundationdb).toBeUndefined();
     expect(config.services["foundationdb-init"]).toBeUndefined();
+    expect(config.services.rabbitmq).toBeUndefined();
     expect(config.services.api.depends_on).toMatchObject({
       redis: { condition: "service_healthy" },
       "playwright-service": { condition: "service_healthy" },
-      rabbitmq: { condition: "service_healthy" },
       "nuq-postgres": { condition: "service_healthy" },
     });
+    // RabbitMQ is opt-in: NUQ falls back to Postgres LISTEN/NOTIFY + polling
+    expect(config.services.api.environment.NUQ_RABBITMQ_URL).toBeUndefined();
   });
 
   it("retains local state and exposes health contracts", () => {

@@ -241,6 +241,16 @@ if (require.main === module) {
 
   initializeEngineForcing();
 
+  // Extract jobs require RabbitMQ. In free/self-hosted deployments without
+  // RabbitMQ, the extract worker has nothing to do — exit cleanly (code 0)
+  // so the harness doesn't tear down the whole stack.
+  if (!config.NUQ_RABBITMQ_URL) {
+    _logger.info(
+      "NUQ_RABBITMQ_URL is not set; extract worker is disabled (extract/agent features unavailable).",
+    );
+    return;
+  }
+
   _logger.info("Starting extract worker with RabbitMQ...");
 
   // Start consuming from both the main queue and the DLQ

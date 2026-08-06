@@ -24,6 +24,10 @@ import { fetchVideo } from "./video";
 import { performRedactPII } from "./redactPII";
 import { useIndex, useSearchIndex } from "../../../services/index";
 import { sendDocumentToIndex } from "../engines/index/index";
+import {
+  useLocalIndexCache,
+  saveDocumentToLocalIndexCache,
+} from "../engines/index/local-cache";
 import { sendDocumentToSearchIndex } from "./sendToSearchIndex";
 import { hasFormatOfType } from "../../../lib/format-utils";
 import { brandingTransformer } from "../../../lib/branding/transformer";
@@ -637,6 +641,7 @@ const transformerStack: Transformer[] = [
   fetchProduct,
   fetchMenu,
   ...(useIndex ? [sendDocumentToIndex] : []),
+  ...(useLocalIndexCache ? [saveDocumentToLocalIndexCache] : []),
   ...(useSearchIndex ? [sendDocumentToSearchIndex] : []), // Add to search index for real-time search
   performLLMExtractUnlessNativeJson,
   performDeterministicJson,

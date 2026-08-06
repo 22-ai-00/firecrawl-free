@@ -7,6 +7,7 @@ import { crawlCancelController } from "../../src/controllers/v0/crawl-cancel";
 import { keyAuthController } from "../../src/controllers/v0/keyAuth";
 import { livenessController } from "../controllers/v0/liveness";
 import { readinessController } from "../controllers/v0/readiness";
+import { capabilitiesController } from "../controllers/v0/capabilities";
 import { deprecationMiddleware } from "../lib/deprecations";
 
 export const v0Router = express.Router();
@@ -41,3 +42,6 @@ v0Router.post(
 // Health/Probe routes
 v0Router.get("/v0/health/liveness", livenessController);
 v0Router.get("/v0/health/readiness", readinessController);
+
+// Capabilities — reports which engines/features this instance supports
+v0Router.get("/v0/capabilities", capabilitiesController);

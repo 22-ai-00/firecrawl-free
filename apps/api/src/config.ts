@@ -151,6 +151,11 @@ const configSchema = z.object({
   DATABASE_REPLICA_URL: z.string().optional(),
   INDEX_DATABASE_URL: z.string().optional(),
   INDEX_CACHE_REDIS_URL: z.string().optional(),
+  // Local Redis-backed index cache (free/self-hosted alternative to the
+  // cloud index service). When true, scraped documents are cached in Redis
+  // (keyed by URL hash) and served when maxAge is set. Requires REDIS_URL.
+  LOCAL_INDEX_CACHE: emptyStringAsUndefined(z.stringbool()),
+  LOCAL_INDEX_CACHE_TTL_SECONDS: z.coerce.number().default(604800),
   // Negative (miss) caching TTL for index URL->id lookups, in ms. 0 disables
   // it; the cache then only shields lookups that find data. A positive value
   // (e.g. 600000 = 10min) also short-circuits repeat lookups for URLs with no
@@ -357,6 +362,14 @@ const configSchema = z.object({
   TEST_SUITE_SELF_HOSTED: z.stringbool().optional(),
   TEST_SUITE_WEBSITE: z.string().default("http://127.0.0.1:4321"),
   USE_DB_AUTHENTICATION: z.stringbool().optional(),
+
+  // FREE_MODE: when true, this instance is a free/self-hosted deployment.
+  // Paid-only engines and features (fire-engine, exchange, index cache,
+  // branding, audio/video, x-twitter without XAI_API_KEY, Supabase auth)
+  // are treated as unavailable regardless of other env vars, and requests
+  // for them return a clear "this feature needs the cloud / a paid service"
+  // error instead of silently falling back.
+  FREE_MODE: emptyStringAsUndefined(z.stringbool()),
 
   // Indexing
   BACKGROUND_INDEX_TEAM_ID: z.string().optional(),
