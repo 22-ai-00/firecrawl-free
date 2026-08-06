@@ -17,9 +17,17 @@ export function getFdb(): typeof FDBModule {
 }
 
 let db: Database | null = null;
-let lastHealthCheck:
-  | { checkedAt: number; timeoutMs: number; ok: boolean }
-  | undefined;
+type FdbDatabaseFactory = () => Database;
+type FdbHealthCheckState = {
+  checkedAt: number;
+  timeoutMs: number;
+  ok: boolean;
+};
+const lastHealthChecks = new WeakMap<FdbDatabaseFactory, FdbHealthCheckState>();
+const inFlightHealthChecks = new WeakMap<
+  FdbDatabaseFactory,
+  { timeoutMs: number; promise: Promise<boolean> }
+>();
 
 export function getNuqFdbDatabase(): Database {
   if (db === null) {
@@ -58,8 +66,12 @@ export async function withFdbTimeout<T>(
   return timeout(promise, timeoutMs);
 }
 
-export async function nuqFdbHealthCheck(timeoutMs = 1000): Promise<boolean> {
+export async function nuqFdbHealthCheck(
+  timeoutMs = 1000,
+  getDatabase: FdbDatabaseFactory = getNuqFdbDatabase,
+): Promise<boolean> {
   const now = Date.now();
+  const lastHealthCheck = lastHealthChecks.get(getDatabase);
   if (
     lastHealthCheck &&
     lastHealthCheck.timeoutMs === timeoutMs &&
@@ -68,17 +80,44 @@ export async function nuqFdbHealthCheck(timeoutMs = 1000): Promise<boolean> {
     return lastHealthCheck.ok;
   }
 
+  const inFlight = inFlightHealthChecks.get(getDatabase);
+  if (inFlight?.timeoutMs === timeoutMs) {
+    return inFlight.promise;
+  }
+
+  const promise = (async () => {
+    try {
+      await timeout(
+        getDatabase().doTn(
+          async tn => {
+            await tn.getReadVersion();
+          },
+          { timeout: timeoutMs },
+        ),
+        timeoutMs,
+      );
+      lastHealthChecks.set(getDatabase, {
+        checkedAt: now,
+        timeoutMs,
+        ok: true,
+      });
+      return true;
+    } catch {
+      lastHealthChecks.set(getDatabase, {
+        checkedAt: now,
+        timeoutMs,
+        ok: false,
+      });
+      return false;
+    }
+  })();
+
+  inFlightHealthChecks.set(getDatabase, { timeoutMs, promise });
   try {
-    await timeout(
-      getNuqFdbDatabase().doTn(async tn => {
-        await tn.getReadVersion();
-      }),
-      timeoutMs,
-    );
-    lastHealthCheck = { checkedAt: now, timeoutMs, ok: true };
-    return true;
-  } catch {
-    lastHealthCheck = { checkedAt: now, timeoutMs, ok: false };
-    return false;
+    return await promise;
+  } finally {
+    if (inFlightHealthChecks.get(getDatabase)?.promise === promise) {
+      inFlightHealthChecks.delete(getDatabase);
+    }
   }
 }
