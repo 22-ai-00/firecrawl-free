@@ -850,17 +850,19 @@ async function startServices(command?: string[]): Promise<Services> {
     },
   );
 
-  const extractWorker = execForward(
-    "extract-worker",
-    process.argv[2] === "--start-docker"
-      ? "node dist/src/services/extract-worker.js"
-      : "pnpm extract-worker:production",
-    {
-      NUQ_REDUCE_NOISE: "true",
-      NUQ_POD_NAME: "extract-worker",
-      EXTRACT_WORKER_PORT: String(EXTRACT_WORKER_PORT),
-    },
-  );
+  const extractWorker = config.NUQ_RABBITMQ_URL
+    ? execForward(
+        "extract-worker",
+        process.argv[2] === "--start-docker"
+          ? "node dist/src/services/extract-worker.js"
+          : "pnpm extract-worker:production",
+        {
+          NUQ_REDUCE_NOISE: "true",
+          NUQ_POD_NAME: "extract-worker",
+          EXTRACT_WORKER_PORT: String(EXTRACT_WORKER_PORT),
+        },
+      )
+    : undefined;
 
   const nuqWorkers = Array.from({ length: NUQ_WORKER_COUNT }, (_, i) =>
     execForward(
@@ -877,7 +879,7 @@ async function startServices(command?: string[]): Promise<Services> {
   );
 
   const nuqPrefetchWorker =
-    config.NUQ_BACKEND === "fdb"
+    config.NUQ_BACKEND === "fdb" || !config.NUQ_RABBITMQ_URL
       ? undefined
       : execForward(
           "nuq-prefetch-worker",

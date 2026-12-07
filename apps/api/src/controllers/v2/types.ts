@@ -2088,6 +2088,10 @@ export const searchRequestSchema = z
         shouldBill: z.boolean(),
       })
       .optional(),
+    // Accepted for compatibility with firecrawl-cli >= 1.30.0 which sends
+    // these fields unconditionally on /v2/search requests.
+    toolDetail: z.enum(["compact", "summary", "full"]).optional(),
+    domainTools: z.boolean().optional(),
   })
   .refine(
     x => !(x.includeDomains?.length && x.excludeDomains?.length),

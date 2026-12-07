@@ -42,8 +42,15 @@ npm install -g firecrawl-cli
 export FIRECRAWL_API_URL=http://localhost:3002
 ```
 
-Verify with `firecrawl --status` — it should show the local API URL. (Ignore
-"Not authenticated" — auth is disabled in self-hosted mode.)
+Verify availability with `curl -fsS http://localhost:3002/v0/health/readiness` and
+run `firecrawl` commands directly (e.g., `firecrawl scrape https://example.com`).
+If running in a stripped environment without `FIRECRAWL_API_URL` or
+`~/.config/firecrawl-cli/credentials.json`, pass `--api-url http://localhost:3002`.
+
+> **Note (`firecrawl-cli >= 1.30`):** In keyless self-hosted mode,
+> `firecrawl --status` and `firecrawl doctor` ALWAYS report `"Not authenticated"` /
+> `"API Key not found"` and do **not** display the local API URL. Do **not** use
+> `--status` or `doctor` to judge availability, and do **not** run `firecrawl login`.
 
 ## Workflow
 

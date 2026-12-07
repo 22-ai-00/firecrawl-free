@@ -1249,6 +1249,10 @@ class NuQ<JobData = any, JobReturnValue = any> {
   // === Prefetch
 
   public async prefetchJobs(_logger: Logger = logger): Promise<number> {
+    if (!config.NUQ_RABBITMQ_URL) {
+      return 0;
+    }
+
     const start = Date.now();
     try {
       const jobs = (
